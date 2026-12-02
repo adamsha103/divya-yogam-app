@@ -33,7 +33,12 @@ export default function LoginPage() {
         body: JSON.stringify({ identifier, password }),
       });
 
-      const data = await res.json();
+      let data: any = {};
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error(res.status === 504 ? 'Server request timed out. Please try again.' : 'Server communication error.');
+      }
 
       if (!res.ok) {
         throw new Error(data.error || 'Login failed');
@@ -41,7 +46,12 @@ export default function LoginPage() {
 
       router.push('/user/dashboard');
     } catch (err: any) {
-      setApiError(err.message || 'Invalid credentials');
+      const rawMsg = err.message || 'Invalid credentials';
+      if (rawMsg.includes('prisma') || rawMsg.includes('Timed out fetching') || rawMsg.includes('connection pool')) {
+        setApiError('Database connection timed out while waking up. Please try again in a moment.');
+      } else {
+        setApiError(rawMsg);
+      }
     } finally {
       setIsSubmitting(false);
     }

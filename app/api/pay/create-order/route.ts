@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { prisma, withDbRetry } from '@/lib/prisma';
 import { createCashfreeOrder } from '@/lib/cashfree';
 import { calculateClassDiscount } from '@/services/discountEngine';
 import {
@@ -66,9 +66,11 @@ export async function POST(req: NextRequest) {
 
       // Block duplicate membership — one user = one membership only
       if (user) {
-        const existingMembership = await prisma.membership.findFirst({
-          where: { userId: user.id, status: 'SUCCESS' },
-        });
+        const existingMembership = await withDbRetry(() =>
+          prisma.membership.findFirst({
+            where: { userId: user.id, status: 'SUCCESS' },
+          })
+        );
         if (existingMembership) {
           return NextResponse.json({
             error: `You already have an active ${existingMembership.level} membership. Only one membership per user is allowed.`,
@@ -196,94 +198,106 @@ export async function POST(req: NextRequest) {
     const cleanEmail = customerEmail.toLowerCase();
 
     if (!orderUserId) {
-      let existingUser = await prisma.user.findFirst({
-        where: { OR: [{ email: cleanEmail }, { mobile: cleanMobile }] },
-      });
+      let existingUser = await withDbRetry(() =>
+        prisma.user.findFirst({
+          where: { OR: [{ email: cleanEmail }, { mobile: cleanMobile }] },
+        })
+      );
 
       if (!existingUser) {
-        existingUser = await prisma.user.create({
-          data: {
-            name: customerName,
-            email: cleanEmail,
-            mobile: cleanMobile,
-            age: Number(age) || 25,
-            gender: gender || 'Male',
-            occupation: occupation || 'Member',
-            organisation: organisation || city || 'Divya Yogam',
-            password: 'guest_account_no_password',
-            role: 'USER',
-          },
-        });
+        existingUser = await withDbRetry(() =>
+          prisma.user.create({
+            data: {
+              name: customerName,
+              email: cleanEmail,
+              mobile: cleanMobile,
+              age: Number(age) || 25,
+              gender: gender || 'Male',
+              occupation: occupation || 'Member',
+              organisation: organisation || city || 'Divya Yogam',
+              password: 'guest_account_no_password',
+              role: 'USER',
+            },
+          })
+        );
       } else {
-        await prisma.user.update({
-          where: { id: existingUser.id },
-          data: {
-            name: customerName,
-            age: age ? Number(age) : existingUser.age,
-            gender: gender || existingUser.gender,
-            occupation: occupation || existingUser.occupation,
-            organisation: organisation || city || existingUser.organisation,
-          },
-        });
+        const userToUpdate = existingUser;
+        await withDbRetry(() =>
+          prisma.user.update({
+            where: { id: userToUpdate.id },
+            data: {
+              name: customerName,
+              age: age ? Number(age) : userToUpdate.age,
+              gender: gender || userToUpdate.gender,
+              occupation: occupation || userToUpdate.occupation,
+              organisation: organisation || city || userToUpdate.organisation,
+            },
+          })
+        );
       }
       orderUserId = existingUser.id;
     } else {
       // Update existing logged in user details if provided
       if (age || gender || occupation || organisation) {
-        await prisma.user.update({
-          where: { id: orderUserId },
-          data: {
-            ...(age ? { age: Number(age) } : {}),
-            ...(gender ? { gender } : {}),
-            ...(occupation ? { occupation } : {}),
-            ...(organisation ? { organisation } : {}),
-          },
-        });
+        const loggedInUserId = orderUserId;
+        await withDbRetry(() =>
+          prisma.user.update({
+            where: { id: loggedInUserId },
+            data: {
+              ...(age ? { age: Number(age) } : {}),
+              ...(gender ? { gender } : {}),
+              ...(occupation ? { occupation } : {}),
+              ...(organisation ? { organisation } : {}),
+            },
+          })
+        );
       }
     }
 
     // Save Order in DB
-    const createdOrder = await prisma.order.create({
-      data: {
-        orderNumber,
-        userId: orderUserId,
-        orderType: orderType as OrderType,
-        subtotal,
-        discount,
-        discountPercentage,
-        finalAmount,
-        currency: 'INR',
-        status: 'PENDING',
-        cfOrderId,
-        metadata: {
-          participantName: participantName || customerName,
-          participantPhone: participantPhone || customerPhone,
-          age,
-          gender,
-          occupation,
-          organisation,
-          tierId,
-          tierName,
-          classSlug,
-          city,
-          address,
-          pincode,
-          memberId: generatedMemberId,
-        },
-        orderItems: {
-          create: {
-            itemType: orderType,
-            itemId,
-            itemTitle,
-            unitPrice: subtotal,
-            quantity: 1,
-            subtotal,
-            discount,
-            finalPrice: finalAmount,
+    const createdOrder = await withDbRetry(() =>
+      prisma.order.create({
+        data: {
+          orderNumber,
+          userId: orderUserId,
+          orderType: orderType as OrderType,
+          subtotal,
+          discount,
+          discountPercentage,
+          finalAmount,
+          currency: 'INR',
+          status: 'PENDING',
+          cfOrderId,
+          metadata: {
+            participantName: participantName || customerName,
+            participantPhone: participantPhone || customerPhone,
+            age,
+            gender,
+            occupation,
+            organisation,
+            tierId,
+            tierName,
+            classSlug,
+            city,
+            address,
+            pincode,
+            memberId: generatedMemberId,
+          },
+          orderItems: {
+            create: {
+              itemType: orderType,
+              itemId,
+              itemTitle,
+              unitPrice: subtotal,
+              quantity: 1,
+              subtotal,
+              discount,
+              finalPrice: finalAmount,
+            },
           },
         },
-      },
-    });
+      })
+    );
 
     // Create initial MaalaPurchase, Contribution, or Membership records for immediate tracking
     // Fulfillment records (Membership, Maala, Contribution, ClassEnrollment) are created ONLY upon payment verification (/api/pay/verify) or Cashfree webhook (/api/webhooks/cashfree) after payment is confirmed PAID.

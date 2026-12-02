@@ -1,16 +1,16 @@
 /**
  * Product 1 — Divya Yoga Maala Service
  * Price: ₹1,000
- * Date Range Validity: August 15 to December 1
+ * Date Range Validity: August 15 to December 10
  * Backend enforced.
  */
 export function validateMaalaPurchaseDate(): { valid: boolean; reason?: string } {
   const now = new Date();
   const year = now.getFullYear();
 
-  // August 15 (Month index 7) to December 1 (Month index 11)
+  // August 15 (Month index 7) to December 10 (Month index 11)
   const startDate = new Date(year, 7, 15, 0, 0, 0); // Aug 15
-  const endDate = new Date(year, 11, 1, 23, 59, 59); // Dec 1
+  const endDate = new Date(year, 11, 10, 23, 59, 59); // Dec 10
 
   if (now < startDate) {
     return {
@@ -22,7 +22,7 @@ export function validateMaalaPurchaseDate(): { valid: boolean; reason?: string }
   if (now > endDate) {
     return {
       valid: false,
-      reason: `Divya Yoga Maala purchase closed on December 1, ${year}.`,
+      reason: `Divya Yoga Maala purchase closed on December 10, ${year}.`,
     };
   }
 

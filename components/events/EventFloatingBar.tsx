@@ -1,28 +1,21 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { MapPin, Sparkles, X } from 'lucide-react';
+import {
+  ANNUAL_SHAMBALA_EVENTS,
+  getUpcomingShambalaEvents,
+  type UpcomingEventItem,
+} from '@/lib/upcomingEvents';
 
-export interface EventItem {
-  id: string;
-  location: string;
-  date: string;
-  venue: string;
-  badge: string;
-  isMainEvent?: boolean;
-}
+export type EventItem = UpcomingEventItem;
 
-export const SHAMBALA_EVENTS: EventItem[] = [
-  { id: 'erode', location: 'Erode', date: '26, September', venue: 'Erode Regional Initiation Center', badge: 'ERODE SATSANG' },
-  { id: 'trichy', location: 'Trichy', date: '10, October', venue: 'Trichy Spiritual Awakening Center', badge: 'TRICHY SATSANG' },
-  { id: 'ettimadai', location: 'Ettimadai', date: '24, October', venue: 'Ettimadai Oneness Meditation Hall', badge: 'ETTIMADAI SATSANG' },
-  { id: 'chennai', location: 'Chennai', date: '31, October', venue: 'Chennai Shambala Sanctuary', badge: 'CHENNAI SATSANG' },
-  { id: 'villupuram1', location: 'Villupuram', date: '14, November', venue: 'Saraswathi School, Villupuram', badge: 'SARASWATHI SCHOOL' },
-  { id: 'villupuram2', location: 'Villupuram', date: '21, November', venue: 'Villupuram City Oneness Sanctuary', badge: 'VILLUPURAM SATSANG' },
-  { id: 'karaikal', location: 'Karaikal', date: '28, November', venue: 'Karaikal Shambala Meditation Center', badge: 'KARAIKAL SATSANG' },
-  { id: 'puducherry', location: 'Puducherry', date: '12, December 2026', venue: 'Grand Oneness Shambala Sanctuary', badge: 'MAIN EVENT', isMainEvent: true },
-];
+export const SHAMBALA_EVENTS: EventItem[] = ANNUAL_SHAMBALA_EVENTS.map((ev) => ({
+  ...ev,
+  year: new Date().getFullYear(),
+  date: `${ev.day}, ${ev.monthName} ${new Date().getFullYear()}`,
+}));
 
 interface EventFloatingBarProps {
   variant?: 'floating' | 'embedded';
@@ -32,12 +25,25 @@ export default function EventFloatingBar({ variant = 'floating' }: EventFloating
   const router = useRouter();
   const [isVisible, setIsVisible] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
+  const [upcomingEvents, setUpcomingEvents] = useState<UpcomingEventItem[]>(() =>
+    getUpcomingShambalaEvents()
+  );
 
-  if (!isVisible) return null;
+  useEffect(() => {
+    const refreshUpcoming = () => {
+      setUpcomingEvents(getUpcomingShambalaEvents(new Date()));
+    };
 
-  const handleInterest = (eventItem: EventItem) => {
-    router.push('/contributorship');
-  };
+    refreshUpcoming();
+    const clockInterval = setInterval(refreshUpcoming, 60_000);
+    return () => clearInterval(clockInterval);
+  }, []);
+
+  if (!isVisible || upcomingEvents.length === 0) return null;
+
+  // Repeat enough times so the marquee stays smoothly filled even when only 1–3 events remain
+  const repeatCount = Math.max(3, Math.ceil(12 / upcomingEvents.length));
+  const marqueeItems = Array.from({ length: repeatCount }, () => upcomingEvents).flat();
 
   const containerClasses =
     variant === 'embedded'
@@ -53,7 +59,6 @@ export default function EventFloatingBar({ variant = 'floating' }: EventFloating
           onMouseLeave={() => setIsPaused(false)}
           className="relative rounded-full bg-white/95 backdrop-blur-xl border-2 border-[#DFC47A] shadow-xl p-2 sm:p-2.5 text-[#352043] flex items-center justify-between overflow-hidden group"
         >
-          
           {/* Static Left Badge */}
           <div className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-[#352043] text-[#DFC47A] font-extrabold text-[11px] sm:text-xs shrink-0 z-20 shadow-md uppercase tracking-wider">
             <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#DFC47A]" />
@@ -67,10 +72,9 @@ export default function EventFloatingBar({ variant = 'floating' }: EventFloating
               className="flex items-center gap-6 whitespace-nowrap animate-marquee"
               style={{ animationPlayState: isPaused ? 'paused' : 'running' }}
             >
-              {/* Duplicate array 3 times for continuous seamless loop */}
-              {[...SHAMBALA_EVENTS, ...SHAMBALA_EVENTS, ...SHAMBALA_EVENTS].map((item, idx) => (
+              {marqueeItems.map((item, idx) => (
                 <div
-                  key={`${item.id}-${idx}`}
+                  key={`${item.id}-${item.year}-${idx}`}
                   onClick={() => router.push('/shambala-contribution')}
                   className="inline-flex items-center gap-2 bg-[#FAF5EF] hover:bg-[#F8F2E8] border border-[#DFC47A]/60 rounded-full pl-3.5 pr-1.5 py-1 text-xs font-semibold text-[#352043] transition-all shadow-xs cursor-pointer"
                 >
@@ -116,4 +120,3 @@ export default function EventFloatingBar({ variant = 'floating' }: EventFloating
     </>
   );
 }
-

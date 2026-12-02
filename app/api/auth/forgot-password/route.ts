@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { prisma } from '@/lib/prisma';
+import { prisma, withDbRetry } from '@/lib/prisma';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,9 +14,11 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
-    const user = await prisma.user.findUnique({
-      where: { email: cleanEmail },
-    });
+    const user = await withDbRetry(() =>
+      prisma.user.findUnique({
+        where: { email: cleanEmail },
+      })
+    );
 
     if (!user) {
       // Return success even if email not found to prevent user enumeration
@@ -29,31 +33,36 @@ export async function POST(req: NextRequest) {
     const hashedToken = crypto.createHash('sha256').update(plainToken).digest('hex');
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour expiry
 
-    // Invalidate existing reset tokens for this user
-    await prisma.passwordResetToken.updateMany({
-      where: { userId: user.id, used: false },
-      data: { used: true },
-    });
+    // Store new token in DB as a single insert query
+    await withDbRetry(() =>
+      prisma.passwordResetToken.create({
+        data: {
+          userId: user.id,
+          token: hashedToken,
+          expiresAt,
+        },
+      })
+    );
 
-    // Store hashed token in DB
-    await prisma.passwordResetToken.create({
-      data: {
-        userId: user.id,
-        token: hashedToken,
-        expiresAt,
-      },
-    });
-
-    // In production, this plainToken would be sent via email (SMTP).
-    // For local/test environment, return the token for quick verification.
     return NextResponse.json({
       success: true,
       message: 'Password reset link/token generated successfully.',
-      resetToken: plainToken, // Included for testing convenience
+      resetToken: plainToken,
       resetUrl: `/reset-password?token=${plainToken}`,
     });
   } catch (error: any) {
     console.error('Forgot Password API Error:', error);
-    return NextResponse.json({ error: error.message || 'Forgot password request failed' }, { status: 500 });
+    let msg = error?.message || 'Forgot password request failed';
+    if (
+      msg.includes('Timed out fetching a new connection') ||
+      msg.includes('connection pool') ||
+      error?.code === 'P2024' ||
+      error?.code === 'P1001'
+    ) {
+      msg = 'Database connection timed out. Please try again.';
+    } else if (msg.includes('Invalid `prisma') || msg.includes('prisma.')) {
+      msg = 'A temporary database error occurred. Please try again.';
+    }
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

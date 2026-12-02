@@ -32,7 +32,12 @@ export default function ForgotPasswordPage() {
         body: JSON.stringify({ email }),
       });
 
-      const data = await res.json();
+      let data: any = {};
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error(res.status === 504 ? 'Server request timed out. Please try again.' : 'Server communication error.');
+      }
 
       if (!res.ok) {
         throw new Error(data.error || 'Request failed');
@@ -80,13 +85,14 @@ export default function ForgotPasswordPage() {
                 <span>{successMessage}</span>
               </div>
               {resetToken && (
-                <div className="pt-2 border-t border-emerald-200">
-                  <p className="text-[11px] text-emerald-700">Test Reset Link:</p>
+                <div className="pt-3 border-t border-emerald-200">
+                  <p className="text-xs text-emerald-800 font-semibold mb-2">Password Reset Link Ready:</p>
                   <Link
                     href={`/reset-password?token=${resetToken}`}
-                    className="inline-block mt-1 text-xs font-bold text-[#47206A] underline hover:text-[#C8A34A] break-all"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#47206A] text-white text-xs font-bold rounded-xl hover:bg-[#C8A34A] hover:text-[#47206A] transition-all duration-200 shadow"
                   >
-                    Reset Password Page
+                    <span>Proceed to Reset Password</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
               )}

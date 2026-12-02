@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { prisma } from '@/lib/prisma';
+import { prisma, withDbRetry } from '@/lib/prisma';
 import { hashPassword } from '@/lib/auth';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,10 +21,12 @@ export async function POST(req: NextRequest) {
     // Hash token to look up in DB
     const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
 
-    const resetTokenRecord = await prisma.passwordResetToken.findUnique({
-      where: { token: hashedToken },
-      include: { user: true },
-    });
+    const resetTokenRecord = await withDbRetry(() =>
+      prisma.passwordResetToken.findUnique({
+        where: { token: hashedToken },
+        include: { user: true },
+      })
+    );
 
     if (!resetTokenRecord || resetTokenRecord.used) {
       return NextResponse.json({ error: 'Invalid or already used reset token' }, { status: 400 });
@@ -35,17 +39,19 @@ export async function POST(req: NextRequest) {
     // Hash new password
     const newHashedPassword = await hashPassword(newPassword);
 
-    // Update User password and mark token as used in transaction
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { id: resetTokenRecord.userId },
-        data: { password: newHashedPassword },
-      }),
-      prisma.passwordResetToken.update({
-        where: { id: resetTokenRecord.id },
-        data: { used: true },
-      }),
-    ]);
+    // Update User password and mark token as used
+    await withDbRetry(() =>
+      prisma.$transaction([
+        prisma.user.update({
+          where: { id: resetTokenRecord.userId },
+          data: { password: newHashedPassword },
+        }),
+        prisma.passwordResetToken.update({
+          where: { id: resetTokenRecord.id },
+          data: { used: true },
+        }),
+      ])
+    );
 
     return NextResponse.json({
       success: true,
@@ -53,6 +59,17 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: any) {
     console.error('Reset Password API Error:', error);
-    return NextResponse.json({ error: error.message || 'Reset password failed' }, { status: 500 });
+    let msg = error?.message || 'Reset password failed';
+    if (
+      msg.includes('Timed out fetching a new connection') ||
+      msg.includes('connection pool') ||
+      error?.code === 'P2024' ||
+      error?.code === 'P1001'
+    ) {
+      msg = 'Database connection timed out. Please try again.';
+    } else if (msg.includes('Invalid `prisma') || msg.includes('prisma.')) {
+      msg = 'A temporary database error occurred. Please try again.';
+    }
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

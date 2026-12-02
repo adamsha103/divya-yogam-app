@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-import { prisma } from './prisma';
+import { prisma, withDbRetry } from './prisma';
 import { Role } from '@prisma/client';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'divyayogam_super_secret_jwt_key_2026';
@@ -48,26 +48,29 @@ export async function getCurrentUser(req: NextRequest) {
     const decoded = verifyToken(token);
     if (!decoded || !decoded.userId) return null;
 
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.userId },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        mobile: true,
-        age: true,
-        gender: true,
-        occupation: true,
-        branchCampus: true,
-        organisation: true,
-        role: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    const user = await withDbRetry(() =>
+      prisma.user.findUnique({
+        where: { id: decoded.userId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          mobile: true,
+          age: true,
+          gender: true,
+          occupation: true,
+          branchCampus: true,
+          organisation: true,
+          role: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      })
+    );
 
     return user;
   } catch (error) {
+    console.error('Error in getCurrentUser:', error);
     return null;
   }
 }

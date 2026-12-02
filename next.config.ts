@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ['lucide-react', 'framer-motion'],
   },
+
   images: {
     unoptimized: true,
     formats: ['image/avif', 'image/webp'],

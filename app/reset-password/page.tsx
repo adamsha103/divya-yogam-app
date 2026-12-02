@@ -52,7 +52,12 @@ function ResetPasswordForm() {
         body: JSON.stringify({ token, newPassword }),
       });
 
-      const data = await res.json();
+      let data: any = {};
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error(res.status === 504 ? 'Server request timed out. Please try again.' : 'Server communication error.');
+      }
 
       if (!res.ok) {
         throw new Error(data.error || 'Reset failed');

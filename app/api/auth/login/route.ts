@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma, withDbRetry } from '@/lib/prisma';
 import { comparePassword, signToken } from '@/lib/auth';
 
 export async function POST(req: NextRequest) {
@@ -17,18 +17,22 @@ export async function POST(req: NextRequest) {
 
     const adminUsername = (process.env.ADMIN_USERNAME || 'admin').toLowerCase();
 
-    const user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { email: cleanEmail },
-          { mobile: cleanMobile },
-          { mobile: cleanIdentifier },
-          ...(cleanEmail === adminUsername || cleanEmail === 'admin'
-            ? [{ role: 'ADMIN' as const }]
-            : []),
-        ],
-      },
-    });
+    const is10DigitMobile = /^\d{10}$/.test(cleanMobile);
+    const orConditions: any[] = [{ email: cleanEmail }];
+    if (is10DigitMobile) {
+      orConditions.push({ mobile: cleanMobile });
+    }
+    if (cleanEmail === adminUsername || cleanEmail === 'admin') {
+      orConditions.push({ role: 'ADMIN' as const });
+    }
+
+    const user = await withDbRetry(() =>
+      prisma.user.findFirst({
+        where: {
+          OR: orConditions,
+        },
+      })
+    );
 
     if (!user) {
       return NextResponse.json({ error: 'No account found with this email/mobile. Please register first.' }, { status: 401 });
@@ -68,6 +72,21 @@ export async function POST(req: NextRequest) {
     return response;
   } catch (error: any) {
     console.error('Login API Error:', error);
-    return NextResponse.json({ error: error.message || 'Login failed' }, { status: 500 });
+    let msg = error?.message || 'Login failed';
+    if (
+      msg.includes('Timed out fetching a new connection') ||
+      msg.includes('connection pool') ||
+      error?.code === 'P2024' ||
+      error?.code === 'P1001'
+    ) {
+      msg = 'Database connection timed out. The server was waking up, please try logging in again.';
+    } else if (msg.includes('Invalid `prisma') || msg.includes('prisma.')) {
+      msg = 'A temporary database error occurred. Please try again in a moment.';
+    }
+    return NextResponse.json({ 
+      error: msg,
+      name: error?.name,
+      code: error?.code
+    }, { status: 500 });
   }
 }

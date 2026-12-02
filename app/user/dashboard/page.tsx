@@ -377,7 +377,7 @@ export default function UserDashboardPage() {
                       <Sparkles className="w-5 h-5 text-[#8C5D00]" />
                       <div>
                         <h4 className="text-xs font-bold text-[#47206A]">Spiral Meditation Maala</h4>
-                        <p className="text-[11px] text-[#8C5D00]">Validity: Aug 15 – Dec 1</p>
+                        <p className="text-[11px] text-[#8C5D00]">Validity: Aug 15 – Dec 10</p>
                       </div>
                     </div>
                     <span className="text-xs font-bold text-[#47206A]">

@@ -33,7 +33,6 @@ const BRANCH_CAMPUS_OPTIONS = [
   'ABSM - Adyar',
   'ABSM - PADMANABHA NAGAR',
   'ASM - Villupuram (K.K.Nagar)',
-  'ABSM - Villupuram (Thillai Nagar)',
   'ABSM - Tindivanam',
   'ABSM - Thiru Nagar',
   'ABSM - Lawspet',

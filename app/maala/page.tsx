@@ -191,7 +191,7 @@ function MaalaContent() {
               <span className="font-extrabold block uppercase tracking-wider text-[#8C5D00]">Contribution Window:</span>
               <span className="font-medium mt-1 block">
                 <strong className="px-2.5 py-1 rounded-lg bg-[#47206A] text-[#DFC47A] font-extrabold inline-block shadow-sm group-hover:bg-[#C8A34A] group-hover:text-[#47206A] transition-all duration-300">
-                  August 15 – December 1
+                  August 15 – December 10
                 </strong>{' '}
                 <span className="text-[#8C5D00] font-semibold">(Backend Enforced)</span>. Contributions outside this window will be closed.
               </span>

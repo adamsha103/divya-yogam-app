@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma';
+import { prisma, withDbRetry } from '@/lib/prisma';
 import { MembershipTier } from '@prisma/client';
 
 export interface ClassDiscountResult {
@@ -19,13 +19,15 @@ export interface ClassDiscountResult {
  * Fetch active successful membership for a user
  */
 export async function getActiveMembership(userId: string) {
-  const membership = await prisma.membership.findFirst({
-    where: {
-      userId,
-      status: 'SUCCESS',
-    },
-    orderBy: { createdAt: 'desc' },
-  });
+  const membership = await withDbRetry(() =>
+    prisma.membership.findFirst({
+      where: {
+        userId,
+        status: 'SUCCESS',
+      },
+      orderBy: { createdAt: 'desc' },
+    })
+  );
 
   return membership;
 }
@@ -35,9 +37,11 @@ export async function getActiveMembership(userId: string) {
  * Enforces sequential progression: Ayangara -> Pandava -> Amirtha -> Anandha -> Amoha -> Advaitha
  */
 export async function getClassEligibility(userId: string, classSlug: string) {
-  let targetClass = await prisma.class.findUnique({
-    where: { slug: classSlug },
-  });
+  let targetClass = await withDbRetry(() =>
+    prisma.class.findUnique({
+      where: { slug: classSlug },
+    })
+  );
 
   if (!targetClass && classSlug === 'all-in-one') {
     targetClass = {
@@ -56,14 +60,16 @@ export async function getClassEligibility(userId: string, classSlug: string) {
   }
 
   // Check if user already purchased/completed this class
-  const existingEnrollment = await prisma.classEnrollment.findUnique({
-    where: {
-      userId_classId: {
-        userId,
-        classId: targetClass.id,
+  const existingEnrollment = await withDbRetry(() =>
+    prisma.classEnrollment.findUnique({
+      where: {
+        userId_classId: {
+          userId,
+          classId: targetClass.id,
+        },
       },
-    },
-  });
+    })
+  );
 
   if (existingEnrollment && (existingEnrollment.status === 'PURCHASED' || existingEnrollment.status === 'COMPLETED' || existingEnrollment.status === 'IN_PROGRESS')) {
     return {

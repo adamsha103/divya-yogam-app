@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma, withDbRetry } from '@/lib/prisma';
 import { hashPassword, signToken } from '@/lib/auth';
 
 export async function POST(req: NextRequest) {
@@ -49,11 +49,13 @@ export async function POST(req: NextRequest) {
     }
 
     // Check existing mobile or email
-    const existingUser = await prisma.user.findFirst({
-      where: {
-        OR: [{ email: cleanEmail }, { mobile: cleanMobile }],
-      },
-    });
+    const existingUser = await withDbRetry(() =>
+      prisma.user.findFirst({
+        where: {
+          OR: [{ email: cleanEmail }, { mobile: cleanMobile }],
+        },
+      })
+    );
 
     if (existingUser) {
       if (existingUser.email === cleanEmail) {
@@ -66,31 +68,37 @@ export async function POST(req: NextRequest) {
     const hashedPassword = await hashPassword(password);
 
     // Create User in DB
-    const newUser = await prisma.user.create({
-      data: {
-        name: name.trim(),
-        age: numericAge,
-        gender,
-        occupation,
-        branchCampus: branchCampus.trim(),
-        organisation: organisation.trim(),
-        mobile: cleanMobile,
-        email: cleanEmail,
-        password: hashedPassword,
-        role: 'USER',
-      },
-    });
+    const newUser = await withDbRetry(() =>
+      prisma.user.create({
+        data: {
+          name: name.trim(),
+          age: numericAge,
+          gender,
+          occupation,
+          branchCampus: branchCampus.trim(),
+          organisation: organisation.trim(),
+          mobile: cleanMobile,
+          email: cleanEmail,
+          password: hashedPassword,
+          role: 'USER',
+        },
+      })
+    );
 
     // Auto-initialize first class (Ayangara) as AVAILABLE
-    const ayangaraClass = await prisma.class.findUnique({ where: { slug: 'ayangara' } });
+    const ayangaraClass = await withDbRetry(() =>
+      prisma.class.findUnique({ where: { slug: 'ayangara' } })
+    );
     if (ayangaraClass) {
-      await prisma.classEnrollment.create({
-        data: {
-          userId: newUser.id,
-          classId: ayangaraClass.id,
-          status: 'AVAILABLE',
-        },
-      });
+      await withDbRetry(() =>
+        prisma.classEnrollment.create({
+          data: {
+            userId: newUser.id,
+            classId: ayangaraClass.id,
+            status: 'AVAILABLE',
+          },
+        })
+      );
     }
 
     // Sign JWT token
@@ -124,6 +132,17 @@ export async function POST(req: NextRequest) {
     return response;
   } catch (error: any) {
     console.error('Registration API Error:', error);
-    return NextResponse.json({ error: error.message || 'Registration failed' }, { status: 500 });
+    let msg = error?.message || 'Registration failed';
+    if (
+      msg.includes('Timed out fetching a new connection') ||
+      msg.includes('connection pool') ||
+      error?.code === 'P2024' ||
+      error?.code === 'P1001'
+    ) {
+      msg = 'Database connection timed out. The server was waking up, please try registering again.';
+    } else if (msg.includes('Invalid `prisma') || msg.includes('prisma.')) {
+      msg = 'A temporary database error occurred. Please try again.';
+    }
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
