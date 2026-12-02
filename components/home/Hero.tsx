@@ -26,13 +26,15 @@ export default function Hero() {
 
       {/* LEFT SIDE BACKGROUND DECO-13 GOLDEN LOTUS MANDALA (lg screen) */}
       <div className="absolute top-1/2 -translate-y-1/2 mt-4 sm:mt-6 lg:mt-8 -left-36 sm:-left-44 lg:-left-52 opacity-15 sm:opacity-25 md:opacity-35 pointer-events-none w-[280px] sm:w-[400px] lg:w-[540px] h-[280px] sm:h-[400px] lg:h-[540px] z-10 block min-[1000px]:hidden min-[1650px]:block">
-        <Image
-          src="/images/deco-13.webp"
-          alt="Sacred Golden Lotus Mandala Deco"
-          fill
-          decoding="async"
-          className="object-contain drop-shadow-[0_0_15px_rgba(223,196,122,0.2)]"
-        />
+        <div className="relative w-full h-full origin-center will-change-transform animate-[spin_60s_linear_infinite]">
+          <Image
+            src="/images/deco-13.webp"
+            alt="Sacred Golden Lotus Mandala Deco"
+            fill
+            decoding="async"
+            className="object-contain drop-shadow-[0_0_15px_rgba(223,196,122,0.2)]"
+          />
+        </div>
       </div>
 
       {/* MOBILE & TABLET TOP FEATURED IMAGE (< 1024px / lg:hidden) */}

@@ -53,12 +53,26 @@ export default function VisionMission() {
 
       {/* Background Golden Flower Blossom (deco-18.webp) Left Side - Displayed on all screen sizes */}
       <div className="absolute top-24 sm:top-44 lg:top-64 -left-16 sm:-left-20 lg:-left-28 opacity-35 sm:opacity-40 pointer-events-none w-[260px] sm:w-[380px] lg:w-[520px] h-[260px] sm:h-[380px] lg:h-[520px] z-0">
-        <Image
-          src="/images/deco-18.webp"
-          alt="Golden Flower Blossom Deco-18"
-          fill
-          className="object-contain drop-shadow-[0_0_20px_rgba(223,196,122,0.35)]"
-        />
+        <motion.div
+          animate={{
+            rotate: [-5, 5, -5],
+            y: [0, -8, 0],
+            scale: [1, 1.02, 1],
+          }}
+          transition={{
+            duration: 8,
+            repeat: Infinity,
+            ease: 'easeInOut',
+          }}
+          className="relative w-full h-full origin-center will-change-transform"
+        >
+          <Image
+            src="/images/deco-18.webp"
+            alt="Golden Flower Blossom Deco-18"
+            fill
+            className="object-contain drop-shadow-[0_0_20px_rgba(223,196,122,0.35)]"
+          />
+        </motion.div>
       </div>
 
       {/* Background Golden Vine Ornament (deco-17.webp) Right Side - Full height with reduced width */}

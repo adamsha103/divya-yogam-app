@@ -22,13 +22,14 @@ export default function Experience() {
               transition={{ duration: 0.8, delay: 0.1 }}
               className="relative w-40 h-40 sm:w-48 sm:h-48 lg:w-60 lg:h-60 flex items-center justify-center"
             >
-              <svg
-                viewBox="0 0 200 200"
-                className="w-full h-full text-[#DFC47A] drop-shadow-[0_0_22px_rgba(223,196,122,0.4)] hover:scale-105 transition-transform duration-500 pointer-events-auto"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.2"
-              >
+              <div className="w-full h-full hover:scale-105 transition-transform duration-500 pointer-events-auto">
+                <svg
+                  viewBox="0 0 200 200"
+                  className="w-full h-full text-[#DFC47A] drop-shadow-[0_0_22px_rgba(223,196,122,0.4)] origin-center will-change-transform animate-[spin_50s_linear_infinite]"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.2"
+                >
                 {/* Outer Sacred Ring */}
                 <circle cx="100" cy="100" r="94" strokeWidth="0.7" strokeDasharray="3 3" opacity="0.6" />
                 <circle cx="100" cy="100" r="88" strokeWidth="1" />
@@ -86,7 +87,8 @@ export default function Experience() {
                 <circle cx="100" cy="100" r="16" fill="rgba(223, 196, 122, 0.12)" strokeWidth="1.2" />
                 <circle cx="100" cy="100" r="8" strokeWidth="1" />
                 <circle cx="100" cy="100" r="3" fill="#DFC47A" stroke="none" />
-              </svg>
+                </svg>
+              </div>
             </motion.div>
           </div>
 
