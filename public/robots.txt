@@ -9,3 +9,5 @@ Disallow: /private/
 
 # Sitemap Location
 Sitemap: https://divyayogam.org/sitemap.xml
+
+
